@@ -1,19 +1,22 @@
-```
-INCIDENT DEBRIEF // PARLEY
-CLASSIFICATION: open record, on-chain
-NETWORK: GenLayer Bradbury testnet (chain 4221)
-```
+# Parley
+
+Filed as an after-action debrief, because that is what a negotiation leaves
+behind. A crisis negotiation here runs entirely as an Intelligent Contract (the
+channel of record is [`0x855a4E59E27e577e97D7146A3d52e9Aa2f6AbAda`](https://explorer-bradbury.genlayer.com/address/0x855a4E59E27e577e97D7146A3d52e9Aa2f6AbAda),
+opened by [tx `0x3df21114`](https://explorer-bradbury.genlayer.com/tx/0x3df21114039d2d3cbe26e8ae4a34202c520d48fbc2dabc077c611177db917bb2)),
+and this document reconstructs how one runs: the situation, the channel, the
+rules of engagement, and how a standoff settles. It is an open record on
+GenLayer Bradbury (chain 4221).
 
 ## 1. SITUATION
 
-A crisis negotiation runs entirely as an Intelligent Contract. A negotiator
-opens a standoff by stating a tense scenario and a demand. The contract deals a
-CONFIDENTIAL starting tension that no one, not even a read of the standoff, can
-see while it is live. Across up to six turns the negotiator sends a written
-message; an AI counterpart answers in character and the situation moves. The
-standoff settles RESOLVED if tension is talked down past the calm line, or
-BREAKDOWN if it spikes to panic or the turn budget runs out. No deposits, no
-value transfer; only the network fee to take the channel.
+A negotiator opens a standoff by stating a tense scenario and a demand. The
+contract deals a CONFIDENTIAL starting tension that no one, not even a read of
+the standoff, can see while it is live. Across up to six turns the negotiator
+sends a written message; an AI counterpart answers in character and the
+situation moves. The standoff settles RESOLVED if tension is talked down past
+the calm line, or BREAKDOWN if it spikes to panic or the turn budget runs out.
+No deposits, no value transfer; only the network fee to take the channel.
 
 ## 2. WHY THIS IS NOT A ONE-SHOT JUDGE
 
@@ -86,11 +89,3 @@ AI write takes a few minutes, and because the installed client can raise on the
 submission receipt while the transaction is still live, the console confirms a
 turn by watching the on-chain message count rise rather than trusting the write
 to return.
-
-## 7. REFERENCE
-
-Contract on record at
-[`0x855a4E59E27e577e97D7146A3d52e9Aa2f6AbAda`](https://explorer-bradbury.genlayer.com/address/0x855a4E59E27e577e97D7146A3d52e9Aa2f6AbAda).
-Channel opened in transaction
-[`0x3df21114039d2d3cbe26e8ae4a34202c520d48fbc2dabc077c611177db917bb2`](https://explorer-bradbury.genlayer.com/tx/0x3df21114039d2d3cbe26e8ae4a34202c520d48fbc2dabc077c611177db917bb2).
-The rules of engagement as the contract enforces them are in `contracts/contract.py`.
