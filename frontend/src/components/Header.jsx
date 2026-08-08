@@ -29,7 +29,7 @@ export default function Header({ wallet, onAbout }) {
               className="h-1.5 w-1.5 rounded-full bg-crisis"
               style={{ boxShadow: '0 0 6px #f43f5e' }}
             />
-            {NETWORK_NAME} testnet
+            {NETWORK_NAME}
           </span>
           <button
             type="button"

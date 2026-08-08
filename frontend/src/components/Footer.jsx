@@ -12,7 +12,7 @@ export default function Footer({ onAbout }) {
           </span>
           <span>on-chain AI crisis negotiation</span>
           <span className="text-chalk-ghost">/</span>
-          <span>{NETWORK_NAME} testnet</span>
+          <span>{NETWORK_NAME}</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <button

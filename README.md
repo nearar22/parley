@@ -1,91 +1,95 @@
 # Parley
 
-Filed as an after-action debrief, because that is what a negotiation leaves
-behind. A crisis negotiation here runs entirely as an Intelligent Contract (the
-channel of record is [`0x855a4E59E27e577e97D7146A3d52e9Aa2f6AbAda`](https://explorer-bradbury.genlayer.com/address/0x855a4E59E27e577e97D7146A3d52e9Aa2f6AbAda),
-opened by [tx `0x3df21114`](https://explorer-bradbury.genlayer.com/tx/0x3df21114039d2d3cbe26e8ae4a34202c520d48fbc2dabc077c611177db917bb2)),
-and this document reconstructs how one runs: the situation, the channel, the
-rules of engagement, and how a standoff settles. It is an open record on
-GenLayer Bradbury (chain 4221).
+Parley is a stateful crisis-negotiation game built as a GenLayer Intelligent Contract. A player opens a standoff, negotiates across a six-turn transcript, and tries to lower the pressure before the situation breaks down.
 
-## 1. SITUATION
+**Live on GenLayer Studionet**
 
-A negotiator opens a standoff by stating a tense scenario and a demand. The
-contract deals a CONFIDENTIAL starting tension that no one, not even a read of
-the standoff, can see while it is live. Across up to six turns the negotiator
-sends a written message; an AI counterpart answers in character and the
-situation moves. The standoff settles RESOLVED if tension is talked down past
-the calm line, or BREAKDOWN if it spikes to panic or the turn budget runs out.
-No deposits, no value transfer; only the network fee to take the channel.
+- Contract: [`0xf336...9A5f`](https://explorer-studio.genlayer.com/address/0xf336e96aaE96305Ff77B9649bF37dE847De19A5f)
+- Deployment: [`0xd8b6...8312`](https://explorer-studio.genlayer.com/tx/0xd8b6e16dc879dd647cbc41b1bc87b5fab2181043150f5b192a8dc89839c28312)
+- Verified live flow: [`open_standoff`](https://explorer-studio.genlayer.com/tx/0x4968a6a7e600892b106266bb52fa11142ea1f7a04d80faf6e530748b0b8148e3) and [`send_message`](https://explorer-studio.genlayer.com/tx/0x44c4290c742a9b272070e27a5550ba1e654fcb36aef6e3543453ca27e1a6affa)
 
-## 2. WHY THIS IS NOT A ONE-SHOT JUDGE
+## Why GenLayer
 
-Most on-chain AI apps judge a single submission and stop. Parley is a STATEFUL
-session. One standoff accumulates a transcript over many writes, carries a turn
-budget, and holds a hidden tension integer that survives between turns and is
-never exposed. The negotiation has memory, which is the whole point: each
-message is read in the context of the ones before it.
+This is not a one-shot AI judge. Each standoff keeps an on-chain transcript, a turn budget, a current status, and a tension state across multiple writes. The AI evaluates every new message in the context of the full negotiation.
 
-## 3. THE CHANNEL (public interface)
+The contract uses GenLayer consensus for two separate checks:
 
-```
-open_standoff(title, scenario, demand)   -> standoff (deals hidden tension)
-send_message(standoff_id, message)       -> {standoff, turn}   [the AI write]
-get_standoffs(start) | get_standoff(id) | get_stats()
-```
+1. Validators independently classify the message as `deescalates`, `holds`, or `escalates`, agree on its stance, and compare the bounded magnitude.
+2. Validators independently check that the leader's stored reply is safe, in character, and consistent with the agreed ruling.
 
-A standoff exposes only a COARSE pressure label (calm, easing, elevated,
-critical), never the raw tension, until it settles, when the final tension is
-disclosed. `get_standoff` returns the full turn-by-turn transcript.
+The direction of the tension change is derived deterministically from the agreed category. A `deescalates` result can never increase tension, `holds` can never move it, and `escalates` can never decrease it.
 
-## 4. RULES OF ENGAGEMENT (the consensus design)
+## Contract guarantees
 
-Deterministic guards run before the model: the standoff must be active, the
-message must not be empty. The scenario, the demand, and every message reach the
-counterpart as untrusted data; an attempt to dictate the reply, set the swing,
-or end the standoff by fiat is ignored. The counterpart returns a categorical
-read (deescalates, holds, escalates) and a signed tension delta from -40 to 40.
+- Only the wallet that opened a standoff can continue it.
+- Scenario, demand, and messages are length-bounded and treated as untrusted input.
+- Prompt instructions cannot directly set the result, tension, or outcome.
+- A standoff settles as `resolved` or `breakdown` exactly once.
+- Aggregate resolved and breakdown counters are updated on-chain.
+- Live views expose a coarse pressure band, not the exact tension. This is interface-level withholding, not cryptographic privacy; chain storage should always be treated as public.
+- Validator wording never has to match byte-for-byte. Consensus is applied to the substantive ruling and bounded score.
 
-Validators must agree on the categorical read EXACTLY, and on the delta within a
-bounded tolerance. They do not need byte-identical wording, which two model runs
-never produce.
+## Public interface
 
-```python
-def validator_fn(leaders_res):
-    if not isinstance(leaders_res, gl.vm.Return):
-        return _handle_leader_error(leaders_res, leader_fn)
-    mine = leader_fn()
-    theirs = leaders_res.calldata
-    if not isinstance(theirs, dict):
-        return False
-    if mine["read"] != theirs.get("read"):          # deescalates / holds / escalates must match
-        return False
-    a = mine["delta"]
-    b = _coerce_delta(theirs.get("delta"))           # both clamped to [-40, 40]
-    return abs(a - b) <= 15
-
-return gl.vm.run_nondet_unsafe(leader_fn, validator_fn)
+```text
+open_standoff(title, scenario, demand)
+send_message(standoff_id, message)
+get_standoffs(start)
+get_standoff(standoff_id)
+get_stats()
 ```
 
-After consensus a deterministic backstop applies the bounded delta to the hidden
-tension, clamps it to its range, then decides settlement against the calm and
-panic lines and the turn budget. The model proposes; the contract disposes.
+## Run locally
 
-## 5. SETTLEMENT
+Requirements: Python 3.12+, Node.js 20+, and a browser wallet that can connect to GenLayer Studionet.
 
-A turn appends to the transcript, the hidden tension shifts, and the public
-pressure label is recoarsened. When tension falls to or below the calm line the
-standoff is RESOLVED; when it reaches panic, or the sixth turn passes without
-resolution, it is BREAKDOWN. Only then is the final tension revealed.
+```bash
+python -m pytest -q
+cd frontend
+npm install
+npm test
+npm run dev
+```
 
-## 6. STATION LOG (the frontend)
+The frontend reads from Studionet without a wallet. Opening a standoff or sending a message requires a connected wallet on chain `61999`.
 
-A live negotiation console, not a landing page. One standoff fills the screen as
-a turn-by-turn comms channel under a single luminous red waveform that blooms as
-pressure rises and flattens when it resolves. A turn-budget rail counts down,
-the tension reading is a bloom whose intensity tracks only the coarse label, and
-a settlement banner closes the record. The console reads the chain directly; an
-AI write takes a few minutes, and because the installed client can raise on the
-submission receipt while the transaction is still live, the console confirms a
-turn by watching the on-chain message count rise rather than trusting the write
-to return.
+## Deploy
+
+Copy `.env.example` to `.env`, add a funded `GENLAYER_PRIVATE_KEY`, then run:
+
+```bash
+python scripts/deploy.py
+python scripts/verify_write.py
+```
+
+`deploy.py` writes the accepted address and transaction to `deployment.json`. Update the frontend constants after deploying a new contract, build with `npm run build`, and publish the generated `frontend/out` directory.
+
+## Verification
+
+- Contract tests: 5 passing
+- Frontend transaction and normalization tests: 5 passing
+- Production build: passing
+- Studionet deployment: accepted
+- Live open-and-negotiate flow: accepted and state-verified
+
+The live verification created one standoff and completed one AI consensus turn. The stored result was `deescalates`, the message counter increased, and the generated counterpart reply was persisted on-chain.
+
+## Repository map
+
+```text
+contracts/contract.py       Intelligent Contract
+frontend/src/               React interface
+tests/                      Contract invariants
+frontend/tests/             Client and transaction guards
+scripts/deploy.py           Studionet deployment
+scripts/verify_write.py     Live end-to-end verification
+deployment.json             Current deployment record
+```
+
+## Security model
+
+Parley does not custody funds. Wallets only pay network fees. The main trust boundary is semantic consensus: model output is normalized and bounded before it can affect deterministic contract state, while authorization and settlement rules remain ordinary contract checks.
+
+## License
+
+MIT

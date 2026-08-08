@@ -103,7 +103,7 @@ export default function WalletButton({ wallet }) {
             >
               <div className="px-3 py-2">
                 <p className="text-xs text-chalk-faint">Connected to</p>
-                <p className="text-sm font-medium text-chalk">{NETWORK_NAME} testnet</p>
+                <p className="text-sm font-medium text-chalk">{NETWORK_NAME}</p>
               </div>
 
               {!onRightChain && (

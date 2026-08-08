@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CHAIN_ID, CHAIN_ID_HEX, RPC_URL, EXPLORER } from '../lib/contract.js';
 
-const BRADBURY_PARAMS = {
+const STUDIONET_PARAMS = {
   chainId: CHAIN_ID_HEX,
-  chainName: 'GenLayer Bradbury Testnet',
+  chainName: 'GenLayer Studionet',
   nativeCurrency: { name: 'GEN', symbol: 'GEN', decimals: 18 },
   rpcUrls: [RPC_URL],
   blockExplorerUrls: [`${EXPLORER}/`],
@@ -24,7 +24,19 @@ export function useWallet() {
   });
 
   useEffect(() => {
-    setState((s) => ({ ...s, hasProvider: !!getEth() }));
+    const eth = getEth();
+    setState((s) => ({ ...s, hasProvider: !!eth }));
+    if (!eth) return;
+    Promise.all([
+      eth.request({ method: 'eth_accounts' }).catch(() => []),
+      eth.request({ method: 'eth_chainId' }).catch(() => null),
+    ]).then(([accounts, cid]) => {
+      setState((s) => ({
+        ...s,
+        address: accounts?.[0] ?? null,
+        chainId: cid ? parseInt(cid, 16) : null,
+      }));
+    });
   }, []);
 
   const refreshChain = useCallback(async () => {
@@ -38,7 +50,7 @@ export function useWallet() {
     }
   }, []);
 
-  // Real MetaMask connection: request accounts, then add and switch to Bradbury.
+  // Real MetaMask connection: request accounts, then add and switch to Studionet.
   const connect = useCallback(async () => {
     const eth = getEth();
     if (!eth) {
@@ -49,7 +61,7 @@ export function useWallet() {
     try {
       const accounts = await eth.request({ method: 'eth_requestAccounts' });
       try {
-        await eth.request({ method: 'wallet_addEthereumChain', params: [BRADBURY_PARAMS] });
+        await eth.request({ method: 'wallet_addEthereumChain', params: [STUDIONET_PARAMS] });
       } catch {
         /* chain may already exist */
       }
@@ -77,7 +89,7 @@ export function useWallet() {
     const eth = getEth();
     if (!eth) return;
     try {
-      await eth.request({ method: 'wallet_addEthereumChain', params: [BRADBURY_PARAMS] });
+      await eth.request({ method: 'wallet_addEthereumChain', params: [STUDIONET_PARAMS] });
       await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN_ID_HEX }] });
       await refreshChain();
     } catch {

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { makeWalletClient, CONTRACT_ADDRESS, fetchStandoff, fetchStats } from '../lib/contract.js';
-import { pollUntilDecided } from '../lib/tx.js';
+import { makeWalletClient, CONTRACT_ADDRESS, fetchStandoff } from '../lib/contract.js';
+import { pollUntilDecided, assertNoTransactionFailure } from '../lib/tx.js';
 
 const INITIAL = { phase: 'idle', liveStatus: '', error: null, turn: null, standoff: null, hash: null };
 
@@ -17,7 +17,11 @@ function friendlyError(e) {
   if (/LackOfFundForMaxFee|insufficient/i.test(s))
     return 'Wallet balance is below the AI-write fee reserve. Claim test GEN and retry.';
   if (/already settled/i.test(s)) return 'This standoff has already settled.';
+  if (/Only the standoff opener/i.test(s)) return 'Only the wallet that opened this standoff can negotiate.';
   if (/rate limit|429/i.test(s)) return 'The counterpart is busy. Wait a moment and retry.';
+  if (/requests per day|daily.*limit/i.test(s)) return 'Studionet reached its daily request limit. Retry after the quota resets.';
+  if (/backpressure|not currently accepting|execution slots|503|502/i.test(s)) return 'Studionet is congested. Wait a moment and retry.';
+  if (/execution failed|undetermined|canceled|timed out/i.test(s)) return s.replace(/^Error:\s*/, '');
   return 'The message could not be delivered. Please retry.';
 }
 
@@ -39,7 +43,7 @@ export function useSendMessage(onConfirmed, hooks = {}) {
 
   const send = useCallback(
     async (account, standoffId, message) => {
-      if (busy.current) return false;
+      if (busy.current) return { ok: false, error: 'A message is already being submitted.' };
       busy.current = true;
       pausePolling?.();
       setState({ ...INITIAL, phase: 'wallet' });
@@ -50,11 +54,11 @@ export function useSendMessage(onConfirmed, hooks = {}) {
         const before = await fetchStandoff(standoffId);
         baselineTurns = before.turnsUsed;
       } catch {
-        try {
-          baselineTurns = (await fetchStats()).messages; // fallback baseline
-        } catch {
-          baselineTurns = 0;
-        }
+        const error = 'Could not read the standoff before submitting. Retry when the RPC is available.';
+        setState((s) => ({ ...s, phase: 'error', error }));
+        busy.current = false;
+        resumePolling?.();
+        return { ok: false, error };
       }
 
       const client = makeWalletClient(account);
@@ -72,9 +76,23 @@ export function useSendMessage(onConfirmed, hooks = {}) {
           setState((s) => ({ ...s, phase: 'error', error: friendlyError(e) }));
           busy.current = false;
           resumePolling?.();
-          return false;
+          return { ok: false, error: friendlyError(e) };
         }
-        // Non-fatal throw: the consensus tx may still be live.
+        const error = /user rejected|denied|rejected request|4001|closed|cancel/i.test(String(e))
+          ? 'You did not confirm the transaction in your wallet.'
+          : friendlyError(e);
+        setState((s) => ({ ...s, phase: 'error', error }));
+        busy.current = false;
+        resumePolling?.();
+        return { ok: false, error };
+      }
+
+      if (!hash) {
+        const error = 'No transaction hash was returned. Nothing was submitted.';
+        setState((s) => ({ ...s, phase: 'error', error }));
+        busy.current = false;
+        resumePolling?.();
+        return { ok: false, error };
       }
 
       setState((s) => ({ ...s, phase: 'sent' }));
@@ -82,9 +100,18 @@ export function useSendMessage(onConfirmed, hooks = {}) {
       // Path A: poll the tx hash through non-terminal AI states to a verdict.
       if (hash) {
         setState((s) => ({ ...s, phase: 'consensus' }));
-        await pollUntilDecided(client, hash, (liveStatus) =>
+        const decision = await pollUntilDecided(client, hash, (liveStatus) =>
           setState((s) => ({ ...s, liveStatus }))
         );
+        try {
+          assertNoTransactionFailure(decision);
+        } catch (e) {
+          const error = friendlyError(e);
+          setState((s) => ({ ...s, phase: 'error', error }));
+          busy.current = false;
+          resumePolling?.();
+          return { ok: false, error, hash };
+        }
       }
 
       // Path B: a rising turn count proves the turn landed regardless of SDK path.
@@ -94,10 +121,10 @@ export function useSendMessage(onConfirmed, hooks = {}) {
           if (fresh.turnsUsed > baselineTurns) {
             const newest = fresh.turns[fresh.turns.length - 1] || null;
             setState((s) => ({ ...s, phase: 'confirmed', turn: newest, standoff: fresh }));
-            onConfirmed?.(fresh, newest);
+            onConfirmed?.(fresh, newest, hash);
             busy.current = false;
             resumePolling?.();
-            return true;
+            return { ok: true, standoff: fresh, turn: newest, hash };
           }
         } catch {
           /* keep polling */
@@ -112,7 +139,7 @@ export function useSendMessage(onConfirmed, hooks = {}) {
       }));
       busy.current = false;
       resumePolling?.();
-      return false;
+      return { ok: false, error: 'The turn did not settle in time. It may still appear shortly.', hash };
     },
     [onConfirmed, pausePolling, resumePolling]
   );

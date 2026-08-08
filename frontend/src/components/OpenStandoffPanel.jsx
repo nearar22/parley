@@ -14,17 +14,17 @@ export default function OpenStandoffPanel({ open, onClose, wallet, pollControls,
   const [confirmOpen, setConfirmOpen] = useState(false);
   const toast = useToast();
 
-  const { state, open: openStandoff, reset } = useOpenStandoff((standoff) => {
+  const { state, open: openStandoff, reset } = useOpenStandoff((standoff, hash) => {
     toast.success('Standoff opened. The negotiation is live.', {
       title: 'Opened',
-      hash: state.hash,
+      hash,
     });
     onOpened?.(standoff);
   }, pollControls);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const busy = state.phase === 'wallet' || state.phase === 'submitting';
-  const valid = form.title.trim().length > 0 && form.scenario.trim().length > 0 && form.demand.trim().length > 0;
+  const valid = form.title.trim().length > 0 && form.scenario.trim().length >= 20 && form.demand.trim().length >= 10;
 
   const handleClose = () => {
     if (busy) return;
@@ -39,19 +39,23 @@ export default function OpenStandoffPanel({ open, onClose, wallet, pollControls,
       wallet.connect();
       return;
     }
+    if (!wallet.onRightChain) {
+      wallet.switchChain();
+      return;
+    }
     if (!valid) return;
     setConfirmOpen(true);
   };
 
   const doSubmit = async () => {
     setConfirmOpen(false);
-    const loadingId = toast.loading('Opening the standoff on Bradbury. This settles in seconds.', {
+    const loadingId = toast.loading('Opening the standoff on Studionet. This settles in seconds.', {
       title: 'Submitting',
     });
-    const ok = await openStandoff(wallet.address, form);
+    const result = await openStandoff(wallet.address, form);
     toast.dismiss(loadingId);
-    if (!ok) {
-      toast.error(state.error || 'The standoff could not be opened.', {
+    if (!result.ok) {
+      toast.error(result.error || 'The standoff could not be opened.', {
         title: 'Failed',
         onRetry: () => setConfirmOpen(true),
       });
@@ -69,8 +73,8 @@ export default function OpenStandoffPanel({ open, onClose, wallet, pollControls,
             </h2>
           </div>
           <p className="mt-1.5 text-sm text-chalk-dim">
-            Stage the crisis. The contract deals a confidential starting tension and a wary AI
-            counterpart takes the other side.
+            Stage the crisis. The contract withholds the exact live tension from its public views,
+            and a wary AI counterpart takes the other side.
           </p>
 
           {state.phase === 'confirmed' ? (
@@ -175,7 +179,7 @@ export default function OpenStandoffPanel({ open, onClose, wallet, pollControls,
                 )}
               </button>
               <p className="text-center text-xs text-chalk-faint">
-                open_standoff is deterministic and settles in seconds.
+                open_standoff is deterministic and settles in seconds on Studionet.
               </p>
             </form>
           )}

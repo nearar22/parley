@@ -1,14 +1,14 @@
 import { createClient } from 'genlayer-js';
-import { testnetBradbury } from 'genlayer-js/chains';
+import { studionet } from 'genlayer-js/chains';
 
-export const CONTRACT_ADDRESS = '0x855a4E59E27e577e97D7146A3d52e9Aa2f6AbAda';
-export const DEPLOY_TX = '0x3df21114039d2d3cbe26e8ae4a34202c520d48fbc2dabc077c611177db917bb2';
-export const EXPLORER = 'https://explorer-bradbury.genlayer.com';
-export const FAUCET = 'https://testnet-faucet.genlayer.foundation/';
-export const RPC_URL = 'https://rpc-bradbury.genlayer.com';
-export const NETWORK_NAME = 'Bradbury';
-export const CHAIN_ID = 4221;
-export const CHAIN_ID_HEX = '0x107D';
+export const CONTRACT_ADDRESS = '0xf336e96aaE96305Ff77B9649bF37dE847De19A5f';
+export const DEPLOY_TX = '0xd8b6e16dc879dd647cbc41b1bc87b5fab2181043150f5b192a8dc89839c28312';
+export const EXPLORER = 'https://explorer-studio.genlayer.com';
+export const FAUCET = 'https://studio.genlayer.com/';
+export const RPC_URL = 'https://studio.genlayer.com/api';
+export const NETWORK_NAME = 'Studionet';
+export const CHAIN_ID = 61999;
+export const CHAIN_ID_HEX = '0xF22F';
 
 export const TURN_BUDGET = 6;
 export const MAX_SCENARIO = 360;
@@ -48,8 +48,12 @@ export const OUTCOME = {
 
 export const outcomeOf = (o) => OUTCOME[String(o)] || null;
 
-export const readClient = createClient({ chain: testnetBradbury });
-export const makeWalletClient = (account) => createClient({ chain: testnetBradbury, account });
+export const readClient = createClient({ chain: studionet });
+export const makeWalletClient = (account) => createClient({
+  chain: studionet,
+  account,
+  provider: typeof window !== 'undefined' ? window.ethereum : undefined,
+});
 
 // Reads can hit transient RPC errors; retry with exponential backoff.
 export async function withRpcRetry(fn, tries = 5) {
@@ -59,7 +63,8 @@ export async function withRpcRetry(fn, tries = 5) {
       return await fn();
     } catch (e) {
       last = e;
-      if (!/rate limit|429|timeout|network|fetch|ECONN|503|502|gateway/i.test(String(e))) throw e;
+      if (/requests per day|daily.*limit/i.test(String(e))) throw e;
+      if (!/rate limit|429|timeout|network|fetch|ECONN|503|502|gateway|backpressure|not currently accepting|execution slots/i.test(String(e))) throw e;
       await new Promise((r) => setTimeout(r, 2000 * 2 ** i));
     }
   }
@@ -96,6 +101,9 @@ export function normTurn(raw) {
     message: asString(pick(raw, 'message')),
     reply: asString(pick(raw, 'reply')),
     read: asString(pick(raw, 'read')) || 'holds',
+    stance: asString(pick(raw, 'stance')) || 'refusal',
+    magnitude: asNumber(pick(raw, 'magnitude')),
+    delta: asNumber(pick(raw, 'delta')),
   };
 }
 
@@ -126,7 +134,12 @@ async function readView(functionName, args = []) {
 
 export async function fetchStats() {
   const raw = await readView('get_stats');
-  return { standoffs: asNumber(pick(raw, 'standoffs')), messages: asNumber(pick(raw, 'messages')) };
+  return {
+    standoffs: asNumber(pick(raw, 'standoffs')),
+    messages: asNumber(pick(raw, 'messages')),
+    resolved: asNumber(pick(raw, 'resolved')),
+    breakdowns: asNumber(pick(raw, 'breakdowns')),
+  };
 }
 
 // Walk the paged view (PAGE = 20, newest first) until a short page returns.

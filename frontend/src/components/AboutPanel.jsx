@@ -14,9 +14,9 @@ import {
 } from '../lib/contract.js';
 
 const STEPS = [
-  ['Open a standoff', 'Set a title, a tense scenario, and the demand made of the counterpart. The contract deals a hidden starting tension.'],
+    ['Open a standoff', 'Set a title, a tense scenario, and the demand made of the counterpart. Public views withhold the exact live tension.'],
   ['Send messages', 'Across up to six turns, write to the counterpart. A GenLayer AI replies in character and validators agree on how the message moved the situation.'],
-  ['Watch it settle', 'A hidden tension shifts each turn. The standoff settles RESOLVED when it cools to the calm bound, or BREAKDOWN if it breaks past the line or the budget runs out.'],
+  ['Watch it settle', 'The withheld tension shifts each turn. The standoff settles RESOLVED when it cools to the calm bound, or BREAKDOWN if it breaks past the line or the budget runs out.'],
 ];
 
 export default function AboutPanel({ open, onClose }) {
@@ -41,7 +41,7 @@ export default function AboutPanel({ open, onClose }) {
           Parley is an on-chain AI crisis negotiation. You open a standoff, then talk a wary
           counterpart down (or watch it all break apart) across a handful of turns. The counterpart
           is a GenLayer AI; validators reach consensus on how each message lands. The numeric
-          tension stays confidential while a standoff is live: only a coarse pressure reading leaks.
+          contract interface withholds the exact tension while a standoff is live and exposes only a coarse pressure reading. This is not cryptographic privacy.
         </p>
 
         <h3 className="mt-7 font-display text-sm font-semibold uppercase tracking-wide text-chalk">
@@ -75,7 +75,7 @@ export default function AboutPanel({ open, onClose }) {
         <div className="mt-3 space-y-2.5">
           <InfoRow label="Network">
             <span className="text-chalk">
-              {NETWORK_NAME} testnet, chain {CHAIN_ID}
+              {NETWORK_NAME}, chain {CHAIN_ID}
             </span>
           </InfoRow>
           <CopyRow

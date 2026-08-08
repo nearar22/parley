@@ -2,11 +2,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ShieldAlert, X } from 'lucide-react';
 
 // A blocking confirmation shown before every write. Network fees apply, so the
-// user explicitly opts in before a transaction is submitted to Bradbury.
+// user explicitly opts in before a transaction is submitted to Studionet.
 export default function ConfirmDialog({
   open,
   title = 'Submit transaction',
-  body = 'This submits a transaction on Bradbury Testnet. Network fees apply. Continue?',
+  body = 'This submits a transaction on GenLayer Studionet. Continue?',
   confirmLabel = 'Continue',
   cancelLabel = 'Cancel',
   onConfirm,

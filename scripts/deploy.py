@@ -1,4 +1,4 @@
-"""Deploy the Confluence contract to Bradbury. Polls manually via the patched
+"""Deploy the Parley contract to Studionet. Polls manually via the patched
 SDK decode so status code 14 does not crash."""
 import json
 import os
@@ -19,7 +19,21 @@ def main():
     root = os.path.dirname(os.path.dirname(__file__))
     code = open(os.path.join(root, "contracts", "contract.py"), "r", encoding="utf-8").read()
     print("Deploying contract.py (", len(code), "bytes )...")
-    tx_hash = client.deploy_contract(code=code, args=[])
+    tx_hash = None
+    for attempt in range(10):
+        try:
+            tx_hash = client.deploy_contract(code=code, args=[])
+            break
+        except Exception as exc:
+            message = str(exc).lower()
+            transient = any(token in message for token in (
+                "backpressure", "not currently accepting", "rate limit", "429", "timeout", "503", "502"
+            ))
+            if not transient or attempt == 9:
+                raise
+            delay = min(60, 10 + attempt * 5)
+            print(f"Submit busy ({attempt + 1}/10), retrying in {delay}s: {exc}", flush=True)
+            time.sleep(delay)
     print("deploy tx:", tx_hash)
 
     addr = None
@@ -39,9 +53,17 @@ def main():
             break
         time.sleep(8)
 
+    if str(name) not in {"ACCEPTED", "FINALIZED"}:
+        raise RuntimeError("Deployment did not reach a successful consensus status: " + str(name))
     print("execution:", exec_name)
     print("contract address:", addr)
-    out = {"tx": str(tx_hash), "address": str(addr)}
+    out = {
+        "network": "studionet",
+        "chainId": 61999,
+        "tx": str(tx_hash),
+        "address": str(addr),
+        "explorer": "https://explorer-studio.genlayer.com",
+    }
     with open(os.path.join(root, "deployment.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, indent=2)
     print("wrote deployment.json")

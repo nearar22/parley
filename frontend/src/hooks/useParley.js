@@ -7,7 +7,7 @@ import { fetchAllStandoffs, fetchStats } from '../lib/contract.js';
 // wrapped in retry/backoff inside the lib layer.
 export function useParley(pollMs = 90000) {
   const [standoffs, setStandoffs] = useState([]);
-  const [stats, setStats] = useState({ standoffs: 0, messages: 0 });
+  const [stats, setStats] = useState({ standoffs: 0, messages: 0, resolved: 0, breakdowns: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);

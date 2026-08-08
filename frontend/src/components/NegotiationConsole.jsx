@@ -33,7 +33,7 @@ export default function NegotiationConsole({
   const toast = useToast();
   const flashRef = useRef(false);
 
-  const { state, send, reset } = useSendMessage((fresh, turn) => {
+  const { state, send, reset } = useSendMessage((fresh, turn, hash) => {
     // Bloom/flash the just-landed turn and surface settlement.
     setFreshTurnNo(turn?.turn ?? null);
     flashRef.current = true;
@@ -44,12 +44,12 @@ export default function NegotiationConsole({
         fresh.outcome === 'resolved'
           ? 'The standoff resolved. Tension cooled to the calm bound.'
           : 'The standoff broke down. Tension crossed the line.',
-        { title: fresh.outcome === 'resolved' ? 'Resolved' : 'Breakdown', hash: state.hash }
+        { title: fresh.outcome === 'resolved' ? 'Resolved' : 'Breakdown', hash }
       );
     } else {
       toast.success('Turn landed. The counterpart has replied.', {
         title: 'Turn confirmed',
-        hash: state.hash,
+        hash,
       });
     }
     setMessage('');
@@ -73,14 +73,19 @@ export default function NegotiationConsole({
   }, [standoff, settled]);
 
   const turnsLeft = standoff ? standoff.turnBudget - standoff.turnsUsed : 0;
-  const canSend = !!wallet.address && !writing && !settled && message.trim().length >= 2;
+  const isOpener = !!wallet.address && wallet.address.toLowerCase() === standoff?.opener?.toLowerCase();
+  const canSend = isOpener && wallet.onRightChain && !writing && !settled && message.trim().length >= 10;
 
   const requestSend = () => {
     if (!wallet.address) {
       wallet.connect();
       return;
     }
-    if (message.trim().length < 2) return;
+    if (!wallet.onRightChain) {
+      wallet.switchChain();
+      return;
+    }
+    if (!isOpener || message.trim().length < 10) return;
     setConfirmOpen(true);
   };
 
@@ -90,10 +95,10 @@ export default function NegotiationConsole({
       'Message sent. The counterpart is considering and validators will deliberate. This can take one to five minutes.',
       { title: 'Negotiating' }
     );
-    const ok = await send(wallet.address, standoff.id, message.trim());
+    const result = await send(wallet.address, standoff.id, message.trim());
     toast.dismiss(loadingId);
-    if (!ok) {
-      toast.error(state.error || 'The message could not be delivered.', {
+    if (!result.ok) {
+      toast.error(result.error || 'The message could not be delivered.', {
         title: 'Failed',
         onRetry: () => setConfirmOpen(true),
       });
@@ -165,7 +170,7 @@ export default function NegotiationConsole({
           />
           {!settled && (
             <p className="mt-1 text-center font-mono text-[10px] uppercase tracking-[0.3em] text-chalk-faint">
-              Tension concealed while live, pressure {pressureOf(standoff.pressure).label}
+              Exact tension withheld by the public interface, pressure {pressureOf(standoff.pressure).label}
             </p>
           )}
         </div>
@@ -205,7 +210,7 @@ export default function NegotiationConsole({
                       requestSend();
                     }
                   }}
-                  disabled={writing}
+                  disabled={writing || (!!wallet.address && !isOpener)}
                   rows={2}
                   placeholder={
                     writing
@@ -227,7 +232,7 @@ export default function NegotiationConsole({
               <button
                 type="button"
                 onClick={requestSend}
-                disabled={!canSend && !!wallet.address}
+                disabled={!!wallet.address && (writing || !isOpener || message.trim().length < 10)}
                 className="mb-6 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-crisis text-black transition hover:bg-crisis-soft disabled:opacity-40"
                 aria-label="Send message"
                 style={{ boxShadow: canSend ? '0 0 24px -4px rgba(244,63,94,0.7)' : 'none' }}
@@ -241,11 +246,15 @@ export default function NegotiationConsole({
                 )}
               </button>
             </div>
-            {!wallet.address && (
+            {!wallet.address ? (
               <p className="px-1 text-xs text-chalk-faint">
                 Connect a wallet to send a message. Reading the standoff needs no wallet.
               </p>
-            )}
+            ) : !isOpener ? (
+              <p className="px-1 text-xs text-chalk-faint">Only the wallet that opened this standoff can negotiate.</p>
+            ) : !wallet.onRightChain ? (
+              <p className="px-1 text-xs text-chalk-faint">Switch your wallet to GenLayer Studionet before sending.</p>
+            ) : null}
           </div>
         )}
       </div>
@@ -253,7 +262,7 @@ export default function NegotiationConsole({
       <ConfirmDialog
         open={confirmOpen}
         title="Send message"
-        body="This submits a transaction on Bradbury Testnet. Network fees apply. The AI consensus round can take one to five minutes. Continue?"
+        body="This submits a transaction on GenLayer Studionet. The AI consensus round can take one to five minutes. Continue?"
         confirmLabel="Send"
         onConfirm={doSend}
         onCancel={() => setConfirmOpen(false)}
