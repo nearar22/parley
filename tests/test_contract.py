@@ -93,4 +93,3 @@ def test_resolution_and_breakdown_counters_settle_once(direct_vm, direct_deploy,
     direct_vm.clear_mocks()
     assert final["standoff"]["outcome"] == "breakdown"
     assert contract.get_stats() == {"standoffs": 2, "messages": 8, "resolved": 1, "breakdowns": 1}
-

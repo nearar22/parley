@@ -4,9 +4,9 @@ Parley is a stateful crisis-negotiation game built as a GenLayer Intelligent Con
 
 **Live on GenLayer Studionet**
 
-- Contract: [`0xf336...9A5f`](https://explorer-studio.genlayer.com/address/0xf336e96aaE96305Ff77B9649bF37dE847De19A5f)
-- Deployment: [`0xd8b6...8312`](https://explorer-studio.genlayer.com/tx/0xd8b6e16dc879dd647cbc41b1bc87b5fab2181043150f5b192a8dc89839c28312)
-- Verified live flow: [`open_standoff`](https://explorer-studio.genlayer.com/tx/0x4968a6a7e600892b106266bb52fa11142ea1f7a04d80faf6e530748b0b8148e3) and [`send_message`](https://explorer-studio.genlayer.com/tx/0x44c4290c742a9b272070e27a5550ba1e654fcb36aef6e3543453ca27e1a6affa)
+- Contract: [`0xc012...1B15`](https://explorer-studio.genlayer.com/address/0xc0121944867618d01de666Bf5311786ce7881B15)
+- Deployment: [`0xf028...0ec5`](https://explorer-studio.genlayer.com/tx/0xf028b1c2c678b488baeabf498e9b45543d3277a5ff04371edc21e63a93540ec5)
+- Regression flow: [`open_standoff`](https://explorer-studio.genlayer.com/tx/0x6d6818925dce7b30227b1216071f2caf1d91e688b2168c78d31e4532079b9d47), [`turn 1`](https://explorer-studio.genlayer.com/tx/0xc934616106573e2d297e02ae94658e3bec02087b146504c4e2cb4223e39d7b7b), [`turn 2`](https://explorer-studio.genlayer.com/tx/0x58bfdcbaa83fbb97317359b89b0898c50735030fa1f107e4020f46ec1b4476ef), and the formerly failing [`turn 3`](https://explorer-studio.genlayer.com/tx/0xa48df6e97920f5bfbbb6f3bda2c0fb18082cdaebe728944988e4e9a32eaa96d3)
 
 ## Why GenLayer
 
@@ -14,8 +14,7 @@ This is not a one-shot AI judge. Each standoff keeps an on-chain transcript, a t
 
 The contract uses GenLayer consensus for two separate checks:
 
-1. Validators independently classify the message as `deescalates`, `holds`, or `escalates`, agree on its stance, and compare the bounded magnitude.
-2. Validators independently check that the leader's stored reply is safe, in character, and consistent with the agreed ruling.
+Validators independently judge the same turn and compare its bounded state effect. Adjacent interpretations, such as a small de-escalation versus a hold, are accepted within a conservative tolerance; opposite directions are always rejected. This avoids fragile consensus on subjective labels or generated wording while preserving agreement on the state transition that matters.
 
 The direction of the tension change is derived deterministically from the agreed category. A `deescalates` result can never increase tension, `holds` can never move it, and `escalates` can never decrease it.
 
@@ -72,7 +71,7 @@ python scripts/verify_write.py
 - Studionet deployment: accepted
 - Live open-and-negotiate flow: accepted and state-verified
 
-The live verification created one standoff and completed one AI consensus turn. The stored result was `deescalates`, the message counter increased, and the generated counterpart reply was persisted on-chain.
+The live regression recreated the reported museum scenario and submitted the same three messages. All three AI consensus writes were accepted, the transcript persisted three turns, and pressure moved from elevated to easing.
 
 ## Repository map
 

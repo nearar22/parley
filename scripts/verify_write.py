@@ -13,6 +13,27 @@ from gl import make_client, read_view  # noqa: E402
 TERMINAL = {"ACCEPTED", "FINALIZED", "UNDETERMINED", "CANCELED"}
 
 
+def submit(client, address, function_name, args):
+    for attempt in range(10):
+        try:
+            return client.write_contract(
+                address=address,
+                function_name=function_name,
+                args=args,
+                value=0,
+            )
+        except Exception as exc:
+            message = str(exc).lower()
+            transient = any(word in message for word in (
+                "rate limit", "backpressure", "not currently accepting", "429", "timeout"
+            ))
+            if not transient or attempt == 9:
+                raise
+            delay = min(75, 35 + attempt * 5)
+            print(f"submit busy, retrying in {delay}s: {exc}", flush=True)
+            time.sleep(delay)
+
+
 def wait(client, tx, label):
     for i in range(160):
         try:
@@ -25,8 +46,11 @@ def wait(client, tx, label):
         ex = t.get("tx_execution_result_name") if isinstance(t, dict) else None
         print(f"[{label} {i}] status={name} exec={ex}", flush=True)
         if str(name) in TERMINAL:
-            return
+            if str(name) not in {"ACCEPTED", "FINALIZED"}:
+                raise RuntimeError(f"{label} reached {name}")
+            return str(name)
         time.sleep(8)
+    raise TimeoutError(label + " did not settle")
 
 
 def main():
@@ -34,13 +58,15 @@ def main():
     addr = json.load(open(os.path.join(root, "deployment.json")))["address"]
     client, account = make_client()
     print("addr:", addr)
+    before = read_view(client, account, addr, "get_stats")
+    standoff_id = "so-" + str(int(before.get("standoffs", 0)) + 1)
 
     try:
-        tx = client.write_contract(address=addr, function_name="open_standoff", args=[
-            "Warehouse Standoff",
-            "A desperate man has barricaded himself in a warehouse with three frightened employees after a robbery went wrong.",
-            "Release one hostage as a sign of good faith and we will bring you food and a phone line.",
-        ], value=0)
+        tx = submit(client, addr, "open_standoff", [
+            "Museum Hostage Crisis",
+            "An armed thief is trapped inside a museum with two security guards after an attempted robbery. Police have surrounded the building and the situation is becoming increasingly tense.",
+            "Provide a safe vehicle and clear passage out of the city in exchange for releasing both guards unharmed.",
+        ])
         print("open tx:", tx)
         wait(client, tx, "open")
     except Exception as e:
@@ -48,23 +74,24 @@ def main():
     time.sleep(3)
     print("after open:", json.dumps(read_view(client, account, addr, "get_stats"), default=str))
 
-    try:
-        tx = client.write_contract(address=addr, function_name="send_message", args=[
-            "so-1",
-            "I hear you, and nobody has been hurt yet, which tells me you do not want this to end badly. I can have warm food at the side door in ten minutes, no one near it but me. In return, let one person walk out so I can show my captain this is going the right way.",
-        ], value=0)
-        print("msg tx:", tx)
-        wait(client, tx, "msg")
-    except Exception as e:
-        print("msg submit note:", e)
+    messages = [
+        "I understand that you want a safe way out. Release one guard now as a sign of good faith, and I will arrange food, water, and a direct phone line so we can discuss a peaceful solution without anyone getting hurt.",
+        "That is a reasonable step. I am placing the food, water, and phone at the front entrance exactly as agreed, with no officers approaching. Release the first guard once you verify them, and then we can arrange a safe surrender where nobody is harmed.",
+        "The first guard can walk out safely now while we remain at a distance. Once that happens, I will personally stay on the phone with you and guarantee that nobody enters the museum. Release the second guard, put down the weapon, and we will arrange a peaceful exit without sudden movements.",
+    ]
+    for turn, message in enumerate(messages, start=1):
+        tx = submit(client, addr, "send_message", [standoff_id, message])
+        print(f"message {turn} tx:", tx)
+        wait(client, tx, f"message-{turn}")
 
     print("\nstats:", json.dumps(read_view(client, account, addr, "get_stats"), default=str))
-    so = read_view(client, account, addr, "get_standoff", ["so-1"])
+    so = read_view(client, account, addr, "get_standoff", [standoff_id])
     print("status:", so.get("status"), "pressure:", so.get("pressure"), "turnsUsed:", so.get("turnsUsed"))
     turns = so.get("turns") or []
-    if turns:
-        t = turns[-1]
-        print("read:", t.get("read"))
+    if len(turns) != 3:
+        raise RuntimeError("Expected three persisted turns, got " + str(len(turns)))
+    for t in turns:
+        print("turn:", t.get("turn"), "read:", t.get("read"), "stance:", t.get("stance"))
         print("reply:", str(t.get("reply"))[:240])
 
 
